@@ -1,0 +1,21 @@
+{
+  "candle_interval": 10,
+  "start_time": "09:20:00",
+  "end_time": "15:30:00",
+  "day_start_time": "09:15:00",
+  "signal_start_time": "09:35:00",
+  "signal_cutoff_time": "14:30:00",
+  "force_exit_time": "14:50:00",
+  "poll_seconds": 2,
+  "bollinger_period": 20,
+  "bollinger_std_dev": 2,
+  "option_premium_band_low": 80,
+  "option_premium_band_high": 130,
+  "option_exit_points": 20,
+  "option_strike_step": 50,
+  "historical_option_candidate_count": 41,
+  "historical_option_lookup_delay_seconds": 0.5,
+  "test_mode_start_time": "09:16:15",
+  "test_mode_step_seconds": 60,
+  "target_exit": "exit1"
+}
