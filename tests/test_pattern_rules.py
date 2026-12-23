@@ -195,6 +195,46 @@ def test_interval_argument_overrides_strategy_config():
     assert engine.candle_interval_minutes == 10
 
 
+def test_live_entry_uses_completed_one_minute_candle_extremes_after_setup_closes():
+    engine = object.__new__(TwoReverseCandleEngine)
+    engine.test_mode = False
+    engine.session_date_str = "2026-12-14"
+    engine.future_symbol = "NIFTY-FUT"
+    engine.candle_interval_minutes = 10
+    engine.cfg = {
+        "day_start_time": "09:15:00",
+        "signal_cutoff_time": "14:30:00",
+    }
+    setup = detect_two_candle_setup(
+        _candle(95, 98, 90, 97, 100),
+        _candle(96, 99, 92, 98, 101),
+        "SELL",
+    )
+    setup.first_candle[DATE_TIME] = "2026-12-14 11:45:00"
+    setup.second_candle[DATE_TIME] = "2026-12-14 11:55:00"
+    state = _DirectionState("SELL")
+    state.state = STATE_WAITING_ENTRY
+    state.setup = setup
+    engine.directions = {"SELL": state}
+    engine.processed_entry_candle_count = 0
+    engine._TwoReverseCandleEngine__enter_trade = Mock()
+    engine.quotes_utility = SimpleNamespace(fetchOHLC=Mock(return_value=pd.DataFrame([
+        {DATE_TIME: "2026-12-14 12:04:00", HIGH_PRICE: 91, LOW_PRICE: 89},
+        {DATE_TIME: "2026-12-14 12:10:00", HIGH_PRICE: 91, LOW_PRICE: 89},
+    ])))
+
+    TwoReverseCandleEngine._TwoReverseCandleEngine__process_live_entry_candles(
+        engine, datetime(2026, 12, 14, 12, 11))
+
+    enter_trade = engine._TwoReverseCandleEngine__enter_trade
+    enter_trade.assert_called_once()
+    args = enter_trade.call_args.args
+    assert args[:3] == (state, setup.entry_level, datetime(2026, 12, 14, 12, 11))
+    assert enter_trade.call_args.kwargs["confirm_bar"][DATE_TIME] \
+        == "2026-12-14 12:10:00"
+    assert engine.processed_entry_candle_count == 2
+
+
 def test_test_mode_enters_from_historical_candles_and_option_premium():
     engine = object.__new__(TwoReverseCandleEngine)
     engine.test_mode = True

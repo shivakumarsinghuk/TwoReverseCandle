@@ -8,6 +8,8 @@ correct side of their session VWAP, and enters when price reaches the pattern bo
   low, and select a CE.
 - **SELL:** two green candles with both highs below VWAP; enter at the lower low, stop at the higher
   high, and select a PE.
+- Live entries check current quotes and completed one-minute futures candles while a setup is
+  pending, so a brief trigger touch between quote updates is still detected.
 - Pattern length is the highest high minus the lowest low across both candles. Exit-1 is one pattern
   length from entry; Exit-2 is two pattern lengths from entry.
 - Exit-3 follows the upper Bollinger band for BUY and lower band for SELL.
@@ -23,8 +25,9 @@ correct side of their session VWAP, and enters when price reaches the pattern bo
 - Sheet rows follow columns A–AV: the two setup candles map to Piercing/Reclaim, the entry-trigger
   candle maps to Confirm, MAE/MFE are measured in future points, and Interval/Best Case Exit occupy
   the last two columns. The sheet's Exit-3 is the option-premium target and Exit-4 is the Bollinger
-  target. Historical replay records the full trigger candle; live mode records its timestamp and
-  trigger price, leaving unavailable OHLC/VWAP values blank.
+  target. Replay and live one-minute candle confirmations record the full trigger candle. A live
+  quote-triggered entry records its timestamp and trigger price, leaving unavailable candle fields
+  blank.
 
 Run from the repository root:
 

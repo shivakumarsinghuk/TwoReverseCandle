@@ -153,6 +153,7 @@ class TwoReverseCandleEngine:
             now_time = now.strftime("%H:%M:%S")
             if now_time >= self.cfg["start_time"]:
                 self.__process_new_candles(now)
+                self.__process_live_entry_candles(now)
                 self.__check_directions(now)
             time.sleep(self.cfg["poll_seconds"])
 
@@ -197,6 +198,52 @@ class TwoReverseCandleEngine:
                 self.__process_setup_candidate(state, first, second, index)
 
         self.processed_candle_count = len(candles)
+
+    def __process_live_entry_candles(self, now):
+        if now.strftime("%H:%M:%S") >= self.cfg["signal_cutoff_time"] \
+                or not any(state.state == STATE_WAITING_ENTRY
+                           for state in self.directions.values()):
+            return
+
+        candles = self.quotes_utility.fetchOHLC(
+            self.future_symbol,
+            f"{self.session_date_str} {self.cfg['day_start_time']}",
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            interval="1minute",
+            all_data=True,
+            market_type=self.FUTURE_MARKET_TYPE,
+        )
+        if candles is None or candles.empty:
+            return
+
+        candles = self.__closed_by(candles, 1, now)
+        if candles.empty:
+            return
+
+        for index in range(self.processed_entry_candle_count, len(candles)):
+            bar = candles.iloc[index]
+            close_time = self.__candle_close_datetime(bar, 1)
+            bar_start = close_time - timedelta(minutes=1)
+            for state in self.directions.values():
+                if state.state != STATE_WAITING_ENTRY:
+                    continue
+                if close_time.strftime("%H:%M:%S") >= self.cfg["signal_cutoff_time"]:
+                    self.__reset_direction(state)
+                    continue
+
+                setup_close = self.__candle_close_datetime(
+                    state.setup.second_candle, self.candle_interval_minutes)
+                if bar_start < setup_close:
+                    continue
+
+                high, low = float(bar[HIGH_PRICE]), float(bar[LOW_PRICE])
+                entered = high >= state.setup.entry_level if state.direction == "BUY" \
+                    else low <= state.setup.entry_level
+                if entered:
+                    self.__enter_trade(
+                        state, state.setup.entry_level, close_time, confirm_bar=bar)
+
+        self.processed_entry_candle_count = len(candles)
 
     def __execute_test_mode(self):
         step = timedelta(seconds=self.cfg["test_mode_step_seconds"])
